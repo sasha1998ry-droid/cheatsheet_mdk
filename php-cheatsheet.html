@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шпаргалка: менеджер подписок на PHP + MySQL</title>
+<style>
+:root { --bg:#f3f5fb; --card:#fff; --text:#1d2230; --muted:#5b6275; --acc:#4666e5; --codebg:#10162a; --codetext:#e6e9f5; --line:#e2e6f2; --warn:#fff4e0; --warnline:#f0b24a; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0f1220; --card:#181c2e; --text:#e8ebf6; --muted:#9aa2bb; --acc:#8aa2ff; --codebg:#0a0d19; --line:#2a3050; --warn:#2b2412; --warnline:#8a6a22; } }
+* { box-sizing:border-box; }
+body { margin:0; font-family:"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+.wrap { max-width:960px; margin:0 auto; padding:24px 16px 60px; }
+h1 { margin:0 0 6px; }
+.sub { color:var(--muted); margin-bottom:20px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:20px; }
+.head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.head h2 { margin:0; font-family:Consolas,monospace; font-size:20px; }
+.num { background:var(--acc); color:#fff; width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font-weight:700; }
+.where { color:var(--muted); font-size:13px; margin-left:auto; }
+.why { font-weight:500; }
+ul { padding-left:20px; }
+li { margin:4px 0; }
+code { background:rgba(120,130,170,.18); padding:1px 5px; border-radius:4px; font-family:Consolas,monospace; font-size:.92em; }
+.codewrap { position:relative; margin-top:12px; }
+pre { margin:0; background:var(--codebg); color:var(--codetext); padding:16px; border-radius:10px; overflow-x:auto; font-size:13.5px; line-height:1.5; }
+pre code { background:none; padding:0; font-size:inherit; color:inherit; }
+.copy { position:absolute; top:8px; right:8px; border:0; border-radius:6px; padding:5px 10px; background:var(--acc); color:#fff; cursor:pointer; font-size:12px; }
+.toc ol { columns:2; margin:0; }
+.toc a, a { color:var(--acc); text-decoration:none; }
+.warn { background:var(--warn); border:1px solid var(--warnline); border-radius:10px; padding:12px 16px; margin-bottom:20px; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th,td { border-bottom:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+th { color:var(--muted); font-weight:600; }
+@media (max-width:640px) { .toc ol { columns:1; } .where { margin-left:0; width:100%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Шпаргалка: менеджер подписок (PHP + MySQL)</h1>
+<div class="sub">Вариант 4. Что, где и в каком порядке писать, чтобы собрать проект с нуля примерно за 1,5–2 часа.</div>
+
+<div class="warn"><b>Идея запомнить главное:</b> структура базы → подключение → регистрация → вход → выход → кабинет → оформление. Каждый следующий файл опирается на предыдущий. Лучше понять логику каждого блока, чем заучивать код: на защите спросят, как оно работает.</div>
+
+<section class="card toc"><h2 style="margin-top:0">Порядок написания</h2><ol>
+<li><a href="#s0">0. Подготовка</a></li><li><a href="#s1">1. database.sql</a></li><li><a href="#s2">2. db.php</a></li><li><a href="#s3">3. register.php</a></li><li><a href="#s4">4. login.php</a></li><li><a href="#s5">5. logout.php</a></li><li><a href="#s6">6. index.php</a></li><li><a href="#s7">7. style.css</a></li><li><a href="#shots">Скриншоты для отчёта</a></li><li><a href="#check">Проверка</a></li><li><a href="#err">Типичные ошибки</a></li><li><a href="#qa">Вопросы на защите</a></li></ol></section>
+
+<section class="card" id="s0"><div class="head"><span class="num">0</span><h2>Подготовка</h2></div>
+<ul>
+<li>Создать папку <code>C:\OSPanel\domains\subscriptions.local\</code> и <b>перезапустить</b> Open Server (иначе домен не появится).</li>
+<li>Флажок → «Запустить» (зелёный), затем «Дополнительно» → phpMyAdmin (логин <code>root</code>).</li>
+<li>Файлы создавать в этой папке, прямо в корне. Открывать как <code>http://subscriptions.local/register.php</code>.</li>
+<li>Скриншоты делать по ходу: домен и папка, затем таблицы и связь, и дальше всё по списку из задания.</li>
+</ul></section>
+
+<section class="card" id="s1">
+  <div class="head"><span class="num">1</span><h2>database.sql</h2><span class="where">phpMyAdmin → вкладка «SQL» (или «Импорт»)</span></div>
+  <p class="why">Структура базы. Пишется самой первой: без таблиц нечего подключать и сохранять.</p>
+  <ul><li><code>login</code> — <code>UNIQUE</code>: база сама не даст создать двух одинаковых пользователей.</li><li><code>password_hash VARCHAR(255)</code> — хеш длинный, короткое поле его обрежет.</li><li><code>FOREIGN KEY (user_id) REFERENCES users(id)</code> — связь таблиц (нужна для скриншота 2). <code>ON DELETE CASCADE</code> удаляет подписки вместе с пользователем.</li><li><code>DECIMAL(10,2)</code> для денег, не <code>FLOAT</code>.</li><li>Кодировка <code>utf8mb4_general_ci</code>, движок <code>InnoDB</code> (без него внешние ключи не работают).</li></ul>
+  <div class="codewrap"><button class="copy" data-t="c1">Копировать</button>
+  <pre><code id="c1">CREATE DATABASE IF NOT EXISTS subscriptions_db
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE subscriptions_db;
+
+CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    login VARCHAR(50) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    service VARCHAR(100) NOT NULL,
+    price DECIMAL(10,2) NOT NULL,
+    charge_day TINYINT NOT NULL,
+    CONSTRAINT fk_subs_user FOREIGN KEY (user_id)
+        REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;</code></pre></div>
+</section>
+<section class="card" id="s2">
+  <div class="head"><span class="num">2</span><h2>db.php</h2><span class="where">корень проекта</span></div>
+  <p class="why">Единая точка подключения к БД. Во всех остальных файлах подключается через <code>require 'db.php';</code>. Создаёт переменную <code>$pdo</code>.</p>
+  <ul><li>Хост <code>127.0.0.1</code>, пользователь <code>root</code>, пароль тот, с которым входите в phpMyAdmin.</li><li><code>charset=utf8mb4</code> в строке подключения — иначе кириллица превратится в «крякозябры».</li><li><code>ERRMODE_EXCEPTION</code> — ошибки SQL выбрасываются как исключения, а не молча пропадают.</li><li><code>FETCH_ASSOC</code> — строки приходят как массивы с именами колонок.</li></ul>
+  <div class="codewrap"><button class="copy" data-t="c2">Копировать</button>
+  <pre><code id="c2">&lt;?php
+// Подключение к БД через PDO
+$host = &#x27;localhost&#x27;;
+$db   = &#x27;subscriptions_db&#x27;;
+$user = &#x27;root&#x27;;
+$pass = &#x27;&#x27;;   // в Open Server по умолчанию пароль root пустой
+
+try {
+    $pdo = new PDO(&quot;mysql:host=$host;dbname=$db;charset=utf8mb4&quot;, $user, $pass, [
+        PDO::ATTR_ERRMODE            =&gt; PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE =&gt; PDO::FETCH_ASSOC,
+    ]);
+} catch (PDOException $e) {
+    die(&#x27;Ошибка подключения к БД: &#x27; . $e-&gt;getMessage());
+}</code></pre></div>
+</section>
+<section class="card" id="s3">
+  <div class="head"><span class="num">3</span><h2>register.php</h2><span class="where">корень проекта</span></div>
+  <p class="why">Регистрация. Показывает форму, проверяет данные, сохраняет пользователя с хешем пароля.</p>
+  <ul><li>Порядок внутри: <code>session_start()</code> → <code>require db.php</code> → если <code>POST</code>: проверки → <code>INSERT</code> → редирект → ниже HTML-форма.</li><li>Три проверки: пустые поля, совпадение паролей, уникальность логина (<code>SELECT</code> с <code>?</code>).</li><li><code>password_hash($password, PASSWORD_DEFAULT)</code> — в базу идёт только хеш, никогда не пароль.</li><li>После <code>header('Location: ...')</code> всегда пишется <code>exit;</code>, иначе скрипт продолжит работать.</li><li><code>htmlspecialchars()</code> при выводе введённых данных защищает от XSS.</li></ul>
+  <div class="codewrap"><button class="copy" data-t="c3">Копировать</button>
+  <pre><code id="c3">&lt;?php
+session_start();
+require &#x27;db.php&#x27;;
+
+$error = &#x27;&#x27;;
+if ($_SERVER[&#x27;REQUEST_METHOD&#x27;] === &#x27;POST&#x27;) {
+    $login    = trim($_POST[&#x27;login&#x27;] ?? &#x27;&#x27;);
+    $password = $_POST[&#x27;password&#x27;] ?? &#x27;&#x27;;
+    $confirm  = $_POST[&#x27;confirm&#x27;] ?? &#x27;&#x27;;
+
+    if ($login === &#x27;&#x27; || $password === &#x27;&#x27; || $confirm === &#x27;&#x27;) {
+        $error = &#x27;Заполните все поля&#x27;;
+    } elseif ($password !== $confirm) {
+        $error = &#x27;Пароли не совпадают&#x27;;
+    } else {
+        $stmt = $pdo-&gt;prepare(&#x27;SELECT id FROM users WHERE login = ?&#x27;);
+        $stmt-&gt;execute([$login]);
+        if ($stmt-&gt;fetch()) {
+            $error = &#x27;Такой логин уже занят&#x27;;
+        } else {
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $pdo-&gt;prepare(&#x27;INSERT INTO users (login, password_hash) VALUES (?, ?)&#x27;);
+            $stmt-&gt;execute([$login, $hash]);
+            header(&#x27;Location: login.php?registered=1&#x27;);
+            exit;
+        }
+    }
+}
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ru&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;Регистрация&lt;/title&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;style.css&quot;&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;auth-box&quot;&gt;
+    &lt;h2&gt;Регистрация&lt;/h2&gt;
+    &lt;?php if ($error): ?&gt;&lt;div class=&quot;alert error&quot;&gt;&lt;?= htmlspecialchars($error) ?&gt;&lt;/div&gt;&lt;?php endif; ?&gt;
+    &lt;form method=&quot;post&quot;&gt;
+        &lt;label&gt;Логин&lt;/label&gt;
+        &lt;input type=&quot;text&quot; name=&quot;login&quot; value=&quot;&lt;?= htmlspecialchars($_POST[&#x27;login&#x27;] ?? &#x27;&#x27;) ?&gt;&quot;&gt;
+        &lt;label&gt;Пароль&lt;/label&gt;
+        &lt;input type=&quot;password&quot; name=&quot;password&quot;&gt;
+        &lt;label&gt;Подтверждение пароля&lt;/label&gt;
+        &lt;input type=&quot;password&quot; name=&quot;confirm&quot;&gt;
+        &lt;button type=&quot;submit&quot;&gt;Зарегистрироваться&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;div class=&quot;link&quot;&gt;&lt;a href=&quot;login.php&quot;&gt;Уже есть аккаунт? Войти&lt;/a&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre></div>
+</section>
+<section class="card" id="s4">
+  <div class="head"><span class="num">4</span><h2>login.php</h2><span class="where">корень проекта</span></div>
+  <p class="why">Вход. Ищет пользователя по логину, сверяет пароль с хешем, запоминает вошедшего в сессии.</p>
+  <ul><li><code>session_start()</code> всегда первой строкой, до любого вывода.</li><li><code>SELECT ... WHERE login = ?</code>, затем <code>password_verify($password, $user['password_hash'])</code>.</li><li>При успехе: <code>$_SESSION['user_id']</code> и <code>$_SESSION['login']</code>, редирект на <code>index.php</code>.</li><li>Сообщение об ошибке одно и то же для неверного логина и пароля — так безопаснее.</li></ul>
+  <div class="codewrap"><button class="copy" data-t="c4">Копировать</button>
+  <pre><code id="c4">&lt;?php
+session_start();
+require &#x27;db.php&#x27;;
+
+if (isset($_SESSION[&#x27;user_id&#x27;])) {
+    header(&#x27;Location: index.php&#x27;);
+    exit;
+}
+
+$error = &#x27;&#x27;;
+if ($_SERVER[&#x27;REQUEST_METHOD&#x27;] === &#x27;POST&#x27;) {
+    $login    = trim($_POST[&#x27;login&#x27;] ?? &#x27;&#x27;);
+    $password = $_POST[&#x27;password&#x27;] ?? &#x27;&#x27;;
+
+    $stmt = $pdo-&gt;prepare(&#x27;SELECT id, login, password_hash FROM users WHERE login = ?&#x27;);
+    $stmt-&gt;execute([$login]);
+    $user = $stmt-&gt;fetch();
+
+    if ($user &amp;&amp; password_verify($password, $user[&#x27;password_hash&#x27;])) {
+        $_SESSION[&#x27;user_id&#x27;] = $user[&#x27;id&#x27;];
+        $_SESSION[&#x27;login&#x27;]   = $user[&#x27;login&#x27;];
+        header(&#x27;Location: index.php&#x27;);
+        exit;
+    }
+    $error = &#x27;Неверный логин или пароль&#x27;;
+}
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ru&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;Вход&lt;/title&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;style.css&quot;&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;auth-box&quot;&gt;
+    &lt;h2&gt;Вход&lt;/h2&gt;
+    &lt;?php if (isset($_GET[&#x27;registered&#x27;])): ?&gt;&lt;div class=&quot;alert ok&quot;&gt;Регистрация успешна, войдите.&lt;/div&gt;&lt;?php endif; ?&gt;
+    &lt;?php if ($error): ?&gt;&lt;div class=&quot;alert error&quot;&gt;&lt;?= htmlspecialchars($error) ?&gt;&lt;/div&gt;&lt;?php endif; ?&gt;
+    &lt;form method=&quot;post&quot;&gt;
+        &lt;label&gt;Логин&lt;/label&gt;
+        &lt;input type=&quot;text&quot; name=&quot;login&quot;&gt;
+        &lt;label&gt;Пароль&lt;/label&gt;
+        &lt;input type=&quot;password&quot; name=&quot;password&quot;&gt;
+        &lt;button type=&quot;submit&quot;&gt;Войти&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;div class=&quot;link&quot;&gt;&lt;a href=&quot;register.php&quot;&gt;Регистрация&lt;/a&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre></div>
+</section>
+<section class="card" id="s5">
+  <div class="head"><span class="num">5</span><h2>logout.php</h2><span class="where">корень проекта</span></div>
+  <p class="why">Выход. Очищает сессию и отправляет на страницу входа. Самый короткий файл, пишется между входом и кабинетом.</p>
+  <ul><li><code>$_SESSION = [];</code> очищает данные, <code>session_destroy();</code> уничтожает сессию.</li><li>В конце редирект на <code>login.php</code> и <code>exit;</code>.</li></ul>
+  <div class="codewrap"><button class="copy" data-t="c5">Копировать</button>
+  <pre><code id="c5">&lt;?php
+session_start();
+$_SESSION = [];
+session_destroy();
+header(&#x27;Location: login.php&#x27;);
+exit;</code></pre></div>
+</section>
+<section class="card" id="s6">
+  <div class="head"><span class="num">6</span><h2>index.php</h2><span class="where">корень проекта</span></div>
+  <p class="why">Личный кабинет и вся бизнес-логика: защита доступа, добавление, удаление, вывод списка и итоговой суммы. Самый большой файл, пишется предпоследним.</p>
+  <ul><li>Порядок блоков сверху вниз: <b>1)</b> защита (нет <code>$_SESSION['user_id']</code> → редирект на вход) → <b>2)</b> удаление → <b>3)</b> добавление → <b>4)</b> <code>SELECT</code> списка → <b>5)</b> <code>SUM(price)</code> → <b>6)</b> HTML.</li><li>Каждый запрос содержит <code>WHERE user_id = ?</code>, поэтому пользователь видит только свои записи.</li><li>Удаление: <code>DELETE ... WHERE id = ? AND user_id = ?</code> — без второго условия можно удалить чужую запись, подменив <code>id</code>.</li><li><code>(int)</code> и проверки (<code>price &gt; 0</code>, день 1–31) на сервере: форме в браузере верить нельзя.</li><li>Итог считает сама база: <code>SELECT COALESCE(SUM(price), 0)</code> (это «запрос с вычислением» для скриншота 3).</li><li>Если мало времени: в HTML можно убрать <code>class</code> и подключение CSS, оценивается серверная часть.</li></ul>
+  <div class="codewrap"><button class="copy" data-t="c6">Копировать</button>
+  <pre><code id="c6">&lt;?php
+session_start();
+require &#x27;db.php&#x27;;
+
+// Защита доступа
+if (!isset($_SESSION[&#x27;user_id&#x27;])) {
+    header(&#x27;Location: login.php&#x27;);
+    exit;
+}
+$userId = $_SESSION[&#x27;user_id&#x27;];
+$error = &#x27;&#x27;;
+
+// Удаление подписки (только своей)
+if ($_SERVER[&#x27;REQUEST_METHOD&#x27;] === &#x27;POST&#x27; &amp;&amp; isset($_POST[&#x27;delete_id&#x27;])) {
+    $stmt = $pdo-&gt;prepare(&#x27;DELETE FROM subscriptions WHERE id = ? AND user_id = ?&#x27;);
+    $stmt-&gt;execute([(int)$_POST[&#x27;delete_id&#x27;], $userId]);
+    header(&#x27;Location: index.php&#x27;);
+    exit;
+}
+
+// Добавление подписки
+if ($_SERVER[&#x27;REQUEST_METHOD&#x27;] === &#x27;POST&#x27; &amp;&amp; isset($_POST[&#x27;add&#x27;])) {
+    $service = trim($_POST[&#x27;service&#x27;] ?? &#x27;&#x27;);
+    $price   = (float)str_replace(&#x27;,&#x27;, &#x27;.&#x27;, $_POST[&#x27;price&#x27;] ?? &#x27;0&#x27;);
+    $day     = (int)($_POST[&#x27;charge_day&#x27;] ?? 0);
+
+    if ($service === &#x27;&#x27; || $price &lt;= 0 || $day &lt; 1 || $day &gt; 31) {
+        $error = &#x27;Заполните поля корректно (стоимость &gt; 0, день от 1 до 31)&#x27;;
+    } else {
+        $stmt = $pdo-&gt;prepare(&#x27;INSERT INTO subscriptions (user_id, service, price, charge_day) VALUES (?, ?, ?, ?)&#x27;);
+        $stmt-&gt;execute([$userId, $service, $price, $day]);
+        header(&#x27;Location: index.php&#x27;);
+        exit;
+    }
+}
+
+// Список подписок пользователя
+$stmt = $pdo-&gt;prepare(&#x27;SELECT id, service, price, charge_day FROM subscriptions WHERE user_id = ? ORDER BY charge_day&#x27;);
+$stmt-&gt;execute([$userId]);
+$subs = $stmt-&gt;fetchAll();
+
+// Общая сумма ежемесячных расходов (SQL-вычисление)
+$stmt = $pdo-&gt;prepare(&#x27;SELECT COALESCE(SUM(price), 0) AS total FROM subscriptions WHERE user_id = ?&#x27;);
+$stmt-&gt;execute([$userId]);
+$total = $stmt-&gt;fetch()[&#x27;total&#x27;];
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;ru&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;Менеджер подписок&lt;/title&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;style.css&quot;&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;wrap&quot;&gt;
+    &lt;header class=&quot;top&quot;&gt;
+        &lt;h2 style=&quot;margin:0&quot;&gt;Менеджер подписок&lt;/h2&gt;
+        &lt;div&gt;Вы вошли как: &lt;b&gt;&lt;?= htmlspecialchars($_SESSION[&#x27;login&#x27;]) ?&gt;&lt;/b&gt; &amp;nbsp;|&amp;nbsp; &lt;a href=&quot;logout.php&quot;&gt;Выход&lt;/a&gt;&lt;/div&gt;
+    &lt;/header&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+        &lt;h3&gt;Добавить подписку&lt;/h3&gt;
+        &lt;?php if ($error): ?&gt;&lt;div class=&quot;alert error&quot;&gt;&lt;?= htmlspecialchars($error) ?&gt;&lt;/div&gt;&lt;?php endif; ?&gt;
+        &lt;form method=&quot;post&quot; class=&quot;add-form&quot;&gt;
+            &lt;div&gt;&lt;label&gt;Сервис&lt;/label&gt;&lt;input type=&quot;text&quot; name=&quot;service&quot; required&gt;&lt;/div&gt;
+            &lt;div&gt;&lt;label&gt;Стоимость в месяц, ₽&lt;/label&gt;&lt;input type=&quot;number&quot; step=&quot;0.01&quot; name=&quot;price&quot; required&gt;&lt;/div&gt;
+            &lt;div&gt;&lt;label&gt;День списания&lt;/label&gt;&lt;input type=&quot;number&quot; name=&quot;charge_day&quot; min=&quot;1&quot; max=&quot;31&quot; required&gt;&lt;/div&gt;
+            &lt;button type=&quot;submit&quot; name=&quot;add&quot;&gt;Добавить&lt;/button&gt;
+        &lt;/form&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+        &lt;h3&gt;Мои подписки&lt;/h3&gt;
+        &lt;?php if (!$subs): ?&gt;
+            &lt;div class=&quot;empty&quot;&gt;Подписок пока нет.&lt;/div&gt;
+        &lt;?php else: ?&gt;
+        &lt;table&gt;
+            &lt;tr&gt;&lt;th&gt;Сервис&lt;/th&gt;&lt;th&gt;Стоимость в месяц&lt;/th&gt;&lt;th&gt;День списания&lt;/th&gt;&lt;th&gt;&lt;/th&gt;&lt;/tr&gt;
+            &lt;?php foreach ($subs as $s): ?&gt;
+            &lt;tr&gt;
+                &lt;td&gt;&lt;?= htmlspecialchars($s[&#x27;service&#x27;]) ?&gt;&lt;/td&gt;
+                &lt;td&gt;&lt;?= number_format($s[&#x27;price&#x27;], 2, &#x27;,&#x27;, &#x27; &#x27;) ?&gt; ₽&lt;/td&gt;
+                &lt;td&gt;&lt;?= (int)$s[&#x27;charge_day&#x27;] ?&gt;&lt;/td&gt;
+                &lt;td&gt;
+                    &lt;form method=&quot;post&quot; onsubmit=&quot;return confirm(&#x27;Удалить подписку?&#x27;)&quot;&gt;
+                        &lt;input type=&quot;hidden&quot; name=&quot;delete_id&quot; value=&quot;&lt;?= (int)$s[&#x27;id&#x27;] ?&gt;&quot;&gt;
+                        &lt;button type=&quot;submit&quot; class=&quot;danger&quot;&gt;Удалить&lt;/button&gt;
+                    &lt;/form&gt;
+                &lt;/td&gt;
+            &lt;/tr&gt;
+            &lt;?php endforeach; ?&gt;
+        &lt;/table&gt;
+        &lt;?php endif; ?&gt;
+        &lt;div class=&quot;total&quot;&gt;Итого в месяц: &lt;span&gt;&lt;?= number_format($total, 2, &#x27;,&#x27;, &#x27; &#x27;) ?&gt; ₽&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+&lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre></div>
+</section>
+<section class="card" id="s7">
+  <div class="head"><span class="num">7</span><h2>style.css</h2><span class="where">корень проекта</span></div>
+  <p class="why">Внешний вид. Пишется последним, логике он не нужен. Подключается строкой <code>&lt;link rel="stylesheet" href="style.css"&gt;</code> в <code>&lt;head&gt;</code>.</p>
+  <ul><li>Если времени мало, можно ограничиться парой правил для <code>table</code>, <code>th</code>, <code>td</code> и <code>body</code>.</li></ul>
+  <div class="codewrap"><button class="copy" data-t="c7">Копировать</button>
+  <pre><code id="c7">/* ===== Общее ===== */
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: &quot;Segoe UI&quot;, Arial, sans-serif;
+    background: #f3f5fb;
+    color: #222;
+}
+
+a {
+    color: #4666e5;
+    text-decoration: none;
+}
+
+h1,
+h2,
+h3 {
+    margin-top: 0;
+}
+
+/* ===== Контейнеры ===== */
+.wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 16px;
+}
+
+.auth-box {
+    max-width: 380px;
+    margin: 80px auto;
+    padding: 28px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+}
+
+.card {
+    margin-bottom: 20px;
+    padding: 20px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+
+header.top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding: 14px 20px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+
+/* ===== Формы ===== */
+label {
+    display: block;
+    margin: 12px 0 4px;
+    font-size: 14px;
+    color: #555;
+}
+
+input[type=text],
+input[type=password],
+input[type=number] {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ccd;
+    border-radius: 8px;
+    font-size: 15px;
+}
+
+input:focus {
+    outline: 2px solid #5b7cfa;
+    border-color: #5b7cfa;
+}
+
+.add-form {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr auto;
+    gap: 12px;
+    align-items: end;
+}
+
+.add-form label {
+    margin-top: 0;
+}
+
+/* ===== Кнопки ===== */
+button {
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 8px;
+    background: #5b7cfa;
+    color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #4666e5;
+}
+
+button.danger {
+    padding: 6px 12px;
+    background: #e5484d;
+    font-size: 13px;
+}
+
+button.danger:hover {
+    background: #c93a3f;
+}
+
+.auth-box button {
+    width: 100%;
+    margin-top: 18px;
+}
+
+/* ===== Сообщения ===== */
+.alert {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.alert.error {
+    background: #fde8e8;
+    color: #b42318;
+}
+
+.alert.ok {
+    background: #e3f6e8;
+    color: #1a7a3a;
+}
+
+.link {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 14px;
+}
+
+/* ===== Таблица ===== */
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #e6e8f0;
+}
+
+th {
+    background: #f0f3ff;
+    font-size: 14px;
+}
+
+td form {
+    margin: 0;
+}
+
+.total {
+    margin-top: 16px;
+    text-align: right;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.total span {
+    color: #4666e5;
+}
+
+.empty {
+    padding: 20px;
+    text-align: center;
+    color: #888;
+}
+
+/* ===== Адаптив ===== */
+@media (max-width: 700px) {
+    .add-form {
+        grid-template-columns: 1fr;
+    }
+}</code></pre></div>
+</section>
+
+<section class="card" id="shots"><h2 style="margin-top:0">Скриншоты для отчёта Word</h2>
+<p class="why">Обязательный перечень из задания. Для оценки «5» нужны все пункты, нехватка 1–2 скриншотов снижает до «4».</p>
+<table>
+<tr><th>№</th><th>Что на скриншоте</th><th>Что именно снять</th><th>Когда делать</th></tr>
+<tr><td>&#9744; 1</td><td><b>Локальный домен и структура проекта</b></td><td>Open Server: флажок → «Настройки» → «Домены» (или список проектов), где виден <code>subscriptions.local</code>. Вторым снимком (или в одном) проводник с папкой <code>C:\OSPanel\domains\subscriptions.local</code> и всеми файлами.</td><td>Подготовка (шаг 0)</td></tr><tr><td>&#9744; 2</td><td><b>Структура таблиц и внешний ключ</b></td><td>phpMyAdmin → <code>subscriptions_db</code> → «Структура»: обе таблицы. Затем <code>subscriptions</code> → «Структура» → «Связи» (или «Конструктор»): видно <code>user_id → users.id</code>.</td><td>После импорта <code>database.sql</code></td></tr><tr><td>&#9744; 3.1</td><td><b>Код: подключение к БД</b></td><td><code>db.php</code> целиком, в редакторе видны имя файла и номера строк.</td><td>После шага 2</td></tr><tr><td>&#9744; 3.2</td><td><b>Код: хеширование пароля</b></td><td>Блок с <code>password_hash()</code> и <code>INSERT</code> в <code>register.php</code>.</td><td>После шага 3</td></tr><tr><td>&#9744; 3.3</td><td><b>Код: вход и сессия</b></td><td>В <code>login.php</code> блок с <code>password_verify()</code> и <code>$_SESSION['user_id']</code>.</td><td>После шага 4</td></tr><tr><td>&#9744; 3.4</td><td><b>Код: проверка сессии</b></td><td>Начало <code>index.php</code>: <code>if (!isset($_SESSION['user_id'])) { header(...); exit; }</code>.</td><td>После шага 6</td></tr><tr><td>&#9744; 3.5</td><td><b>Код: SQL-запрос с вычислением</b></td><td>В <code>index.php</code> запрос <code>SELECT COALESCE(SUM(price), 0)</code> и выборка списка с <code>WHERE user_id = ?</code>.</td><td>После шага 6</td></tr><tr><td>&#9744; 4.1</td><td><b>Форма регистрации с данными</b></td><td><code>register.php</code> с заполненными полями до нажатия кнопки. В кадре адресная строка.</td><td>Первая проверка работы</td></tr><tr><td>&#9744; 4.2</td><td><b>Таблица <code>users</code> с хешем</b></td><td>phpMyAdmin → <code>users</code> → «Обзор»: видна строка с логином и хешем <code>$2y$10$...</code> в колонке <code>password_hash</code>.</td><td>Сразу после регистрации</td></tr><tr><td>&#9744; 4.3</td><td><b>Страница авторизации</b></td><td><code>login.php</code> с заполненной формой или после ошибки/успешной регистрации.</td><td>Перед входом</td></tr><tr><td>&#9744; 4.4</td><td><b>Личный кабинет с записями и расчётом</b></td><td><code>index.php</code> с 3–4 подписками, видны логин вверху, таблица и «Итого в месяц». Суммы должны сходиться.</td><td>После добавления подписок</td></tr><tr><td>&#9744; 4.5</td><td><b>Удаление записи</b></td><td>Два снимка: окно подтверждения «Удалить подписку?» и список после удаления с пересчитанным итогом.</td><td>После удаления</td></tr><tr><td>&#9744; 4.6</td><td><b>Срабатывание защиты</b></td><td>«Выход», затем в режиме инкогнито открыть <code>index.php</code>: видна страница входа и в адресной строке <code>login.php</code>.</td><td>В конце проверки</td></tr>
+</table>
+<ul>
+<li>Снимайте <b>по ходу работы</b>, а не в конце: тестовые данные и страницы проще воспроизвести сразу.</li>
+<li>В кадре должны быть адресная строка браузера (для страниц) и имя файла с номерами строк (для кода).</li>
+<li>Под каждым скриншотом в Word подпись «Рисунок N — ...» и 1–2 предложения, что на нём видно.</li>
+<li>Порядок в документе такой же, как в таблице. В конце короткий вывод.</li>
+<li>Перед скриншотом 4.6 нажмите «Выход», иначе защиту не покажете.</li>
+</ul></section>
+
+<section class="card" id="check"><h2 style="margin-top:0">Проверка по порядку</h2>
+<ol>
+<li>Регистрация → в phpMyAdmin в <code>users</code> виден хеш <code>$2y$10$...</code>.</li>
+<li>Вход → кабинет → добавить 3–4 подписки → виден итог.</li>
+<li>Удалить одну → итог пересчитался.</li>
+<li>Второй пользователь не видит чужих подписок.</li>
+<li>«Выход» → в режиме инкогнито открыть <code>index.php</code> → редирект на вход.</li>
+<li>Экспорт дампа (phpMyAdmin → база → «Экспорт» → SQL) <b>после</b> тестовых данных.</li>
+</ol></section>
+
+<section class="card" id="err"><h2 style="margin-top:0">Типичные ошибки</h2>
+<table>
+<tr><th>Симптом</th><th>Причина и решение</th></tr>
+<tr><td>SQLSTATE[HY000] [2002]</td><td>MySQL не принимает подключение. Поставить <code>127.0.0.1</code> вместо <code>localhost</code>, проверить, что сервер запущен и модуль MySQL выбран.</td></tr>
+<tr><td>Access denied for user 'root'</td><td>Неверный пароль в <code>db.php</code>. Попробовать <code>''</code> и <code>'root'</code>, взять тот, с которым открывается phpMyAdmin.</td></tr>
+<tr><td>Unknown database</td><td>База не создана/не импортирована. Выполнить <code>database.sql</code>.</td></tr>
+<tr><td>Cannot modify header information</td><td>Что-то выведено до <code>header()</code> (пробел или BOM перед <code>&lt;?php</code>). <code>session_start()</code> и <code>header()</code> идут до HTML.</td></tr>
+<tr><td>Кракозябры вместо русского</td><td>Файл не в UTF-8 или нет <code>charset=utf8mb4</code> / <code>&lt;meta charset="utf-8"&gt;</code>.</td></tr>
+<tr><td>Cannot add or update a child row</td><td>Нарушен внешний ключ: <code>user_id</code> не существует в <code>users</code>. Проверить значение в <code>$_SESSION</code>.</td></tr>
+<tr><td>Страница после входа сразу возвращает на вход</td><td>Нет <code>session_start()</code> первой строкой в <code>index.php</code>, либо в сессию не записан <code>user_id</code>.</td></tr>
+</table></section>
+
+<section class="card" id="qa"><h2 style="margin-top:0">Вопросы на защите</h2>
+<table>
+<tr><th>Вопрос</th><th>Короткий ответ</th></tr>
+<tr><td>Зачем <code>password_hash()</code>?</td><td>Пароль хранится в виде необратимого хеша с солью. Если база утечёт, пароли не прочитать. <code>md5</code> устарел и быстро взламывается.</td></tr>
+<tr><td>Как проверить пароль при входе?</td><td><code>password_verify()</code> сравнивает введённый пароль с хешем из базы.</td></tr>
+<tr><td>Что такое подготовленные запросы?</td><td>SQL и данные отправляются раздельно (<code>?</code>), данные не могут изменить смысл запроса. Защита от SQL-инъекций.</td></tr>
+<tr><td>Что делает <code>session_start()</code>?</td><td>Открывает сессию и даёт доступ к <code>$_SESSION</code>: данным пользователя на сервере между запросами.</td></tr>
+<tr><td>Зачем внешний ключ?</td><td>Связывает <code>subscriptions.user_id</code> с <code>users.id</code> и не даёт создать подписку несуществующего пользователя.</td></tr>
+<tr><td>Почему в <code>DELETE</code> есть <code>AND user_id = ?</code>?</td><td>Чтобы пользователь не мог удалить чужую запись, подставив чужой <code>id</code>.</td></tr>
+<tr><td>Зачем <code>exit</code> после <code>header()</code>?</td><td><code>header()</code> только ставит заголовок, скрипт продолжает выполняться. <code>exit</code> останавливает его.</td></tr>
+<tr><td>Зачем <code>htmlspecialchars()</code>?</td><td>Экранирует спецсимволы при выводе, защита от XSS.</td></tr>
+</table></section>
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var t = document.getElementById(b.dataset.t).innerText;
+    try { navigator.clipboard.writeText(t).then(function () { b.textContent = 'Скопировано'; setTimeout(function () { b.textContent = 'Копировать'; }, 1500); }); }
+    catch (e) { b.textContent = 'Выделите вручную'; }
+  });
+});
+</script>
+</body>
+</html>
